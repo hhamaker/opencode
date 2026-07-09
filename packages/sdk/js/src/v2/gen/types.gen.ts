@@ -3897,6 +3897,18 @@ export type AgentV2Info = {
   permissions: PermissionV2Ruleset
 }
 
+export type AgentV2UpdateInput = {
+  model?: string
+  prompt?: string
+  description?: string
+  temperature?: number
+  top_p?: number
+  mode?: "subagent" | "primary" | "all"
+  hidden?: boolean
+  color?: AgentColor
+  steps?: number
+}
+
 export type SessionV2Info = {
   id: string
   parentID?: string
@@ -11323,6 +11335,45 @@ export type V2AgentListResponses = {
 }
 
 export type V2AgentListResponse = V2AgentListResponses[keyof V2AgentListResponses]
+
+export type V2AgentUpdateData = {
+  body: AgentV2UpdateInput
+  path: {
+    agentID: string
+  }
+  query?: {
+    location?: {
+      directory?: string
+      workspace?: string
+    }
+  }
+  url: "/api/agent/{agentID}"
+}
+
+export type V2AgentUpdateErrors = {
+  /**
+   * InvalidRequestError
+   */
+  400: InvalidRequestError
+  /**
+   * UnauthorizedError
+   */
+  401: UnauthorizedError
+}
+
+export type V2AgentUpdateError = V2AgentUpdateErrors[keyof V2AgentUpdateErrors]
+
+export type V2AgentUpdateResponses = {
+  /**
+   * Success
+   */
+  200: {
+    location: LocationInfo
+    data: AgentV2Info
+  }
+}
+
+export type V2AgentUpdateResponse = V2AgentUpdateResponses[keyof V2AgentUpdateResponses]
 
 export type V2SessionListData = {
   body?: never

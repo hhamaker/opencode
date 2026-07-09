@@ -2,7 +2,7 @@ export * as Config from "./config"
 
 import { makeLocationNode } from "./effect/app-node"
 import path from "path"
-import { type ParseError, parse } from "jsonc-parser"
+import { type ParseError, applyEdits, modify, parse } from "jsonc-parser"
 import { Context, Effect, Layer, Option, Schema } from "effect"
 import { Permission } from "@opencode-ai/schema/permission"
 import { FSUtil } from "./fs-util"
@@ -128,6 +128,20 @@ export function latest<K extends keyof Info>(entries: readonly Entry[], key: K):
 export interface Interface {
   /** Returns location config documents and supplemental directories from lowest to highest priority. */
   readonly entries: () => Effect.Effect<Entry[]>
+  /** Persists partial agent settings under `agent.<name>` in the nearest location config file. */
+  readonly updateAgent: (name: string, fields: Partial<Record<string, unknown>>) => Effect.Effect<void>
+}
+
+// Patch a single value at `path` inside a JSONC document, preserving comments and
+// formatting. Records are patched key-by-key so nested objects merge in place.
+function patchJsonc(input: string, patch: unknown, path: string[]): string {
+  if (patch === null || typeof patch !== "object" || Array.isArray(patch)) {
+    return applyEdits(input, modify(input, path, patch, { formattingOptions: { insertSpaces: true, tabSize: 2 } }))
+  }
+  return Object.entries(patch as Record<string, unknown>).reduce(
+    (result, [key, value]) => patchJsonc(result, value, [...path, key]),
+    input,
+  )
 }
 
 export class Service extends Context.Service<Service, Interface>()("@opencode/v2/Config") {}
@@ -200,7 +214,7 @@ const layer = Layer.effect(
     const supplementary = yield* Effect.forEach(directories, loadDirectory).pipe(Effect.orDie)
     // Apply general settings first and more specific settings last:
     // global config, project files, then `.opencode` files.
-    const configs = [...(supplementary[0] ?? []), ...direct, ...supplementary.slice(1).flat()]
+    let configs = [...(supplementary[0] ?? []), ...direct, ...supplementary.slice(1).flat()]
     // Rules use the opposite order so a user-global rule can override a
     // repository rule. Statement order inside each file stays unchanged.
     yield* policy.load(
@@ -213,6 +227,45 @@ const layer = Layer.effect(
     return Service.of({
       entries: Effect.fn("Config.entries")(function* () {
         return configs
+      }),
+      updateAgent: Effect.fn("Config.updateAgent")(function* (name, fields) {
+        const candidates = ["opencode.jsonc", "opencode.json"].map((file) => path.join(location.directory, file))
+        const present = yield* Effect.forEach(candidates, (candidate) => fs.existsSafe(candidate))
+        const file = candidates.find((_, index) => present[index]) ?? path.join(location.directory, "opencode.json")
+
+        if (file.endsWith(".jsonc")) {
+          const before = (yield* fs.readFileStringSafe(file).pipe(Effect.orDie)) ?? "{}"
+          const updated = Object.entries(fields).reduce(
+            (result, [key, value]) => patchJsonc(result, value, ["agent", name, key]),
+            before,
+          )
+          yield* fs.writeFileString(file, updated).pipe(Effect.orDie)
+        } else {
+          const before = (yield* fs.readFileStringSafe(file).pipe(Effect.orDie)) ?? "{}"
+          const parseErrors: ParseError[] = []
+          const parsed: unknown = parse(before, parseErrors, { allowTrailingComma: true })
+          const root = (parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {}) as Record<
+            string,
+            unknown
+          >
+          const agents = { ...((root.agent as Record<string, unknown>) ?? {}) }
+          const entry = { ...((agents[name] as Record<string, unknown>) ?? {}) }
+          for (const [key, value] of Object.entries(fields)) {
+            if (value === undefined || value === null) {
+              delete entry[key]
+              continue
+            }
+            entry[key] = value
+          }
+          agents[name] = entry
+          const merged = { ...root, agent: agents }
+          yield* fs.writeFileString(file, JSON.stringify(merged, null, 2)).pipe(Effect.orDie)
+        }
+
+        const fresh = yield* loadFile(file).pipe(Effect.orDie)
+        if (!fresh) return
+        const index = configs.findIndex((config) => config.type === "document" && config.path === file)
+        configs = index >= 0 ? configs.map((config, i) => (i === index ? fresh : config)) : [...configs, fresh]
       }),
     })
   }),

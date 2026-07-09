@@ -181,6 +181,9 @@ export type FooterPromptRoute =
   | { type: "subagent-menu" }
   | { type: "subagent"; sessionID: string }
   | { type: "command" }
+  | { type: "agent-menu" }
+  | { type: "agent"; name: string }
+  | { type: "agent-model"; name: string }
   | { type: "skill" }
   | { type: "model" }
   | { type: "variant" }

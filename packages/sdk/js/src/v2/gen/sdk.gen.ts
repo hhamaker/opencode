@@ -4,6 +4,7 @@ import { client } from "./client.gen.js"
 import { buildClientParams, type Client, type Options as Options2, type TDataShape } from "./client/index.js"
 import type {
   AgentPartInput,
+  AgentV2UpdateInput,
   AppAgentsErrors,
   AppAgentsResponses,
   AppLogErrors,
@@ -265,6 +266,8 @@ import type {
   TuiSubmitPromptResponses,
   V2AgentListErrors,
   V2AgentListResponses,
+  V2AgentUpdateErrors,
+  V2AgentUpdateResponses,
   V2CommandListErrors,
   V2CommandListResponses,
   V2CredentialRemoveErrors,
@@ -5079,6 +5082,46 @@ export class Agent extends HeyApiClient {
       url: "/api/agent",
       ...options,
       ...params,
+    })
+  }
+
+  /**
+   * Update agent
+   *
+   * Persist partial settings for one agent and return the updated agent.
+   */
+  public update<ThrowOnError extends boolean = false>(
+    parameters: {
+      agentID: string
+      location?: {
+        directory?: string
+        workspace?: string
+      }
+      agentV2UpdateInput: AgentV2UpdateInput
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "agentID" },
+            { in: "query", key: "location" },
+            { key: "agentV2UpdateInput", map: "body" },
+          ],
+        },
+      ],
+    )
+    return (options?.client ?? this.client).patch<V2AgentUpdateResponses, V2AgentUpdateErrors, ThrowOnError>({
+      url: "/api/agent/{agentID}",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
     })
   }
 }

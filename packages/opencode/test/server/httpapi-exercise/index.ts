@@ -33,7 +33,7 @@ import {
 import { color, printHeader, printResults } from "./report"
 import { coverageResult, parseOptions, routeKey, routeKeys, selectedScenarios } from "./routing"
 import { runScenario } from "./runner"
-import { disposeApps } from "./backend"
+import { disposeApps, requestJson } from "./backend"
 import { runtime } from "./runtime"
 import { type Scenario } from "./types"
 
@@ -664,6 +664,51 @@ const scenarios: Scenario[] = [
   }),
   http.protected.get("/api/location", "v2.location.get").json(200, object),
   http.protected.get("/api/agent", "v2.agent.list").json(200, locationData(array)),
+  http.protected
+    .patch("/api/agent/{agentID}", "v2.agent.update")
+    .mutating()
+    .at((ctx) => ({
+      path: route("/api/agent/{agentID}", { agentID: "build" }),
+      headers: ctx.headers(),
+      body: { model: "opencode/patched-model", prompt: "You are the patched build agent." },
+    }))
+    .jsonEffect(
+      200,
+      (body, ctx) =>
+        Effect.gen(function* () {
+          const updated: any = body
+          check(isRecord(updated), "agent.update should return an object")
+          check(isRecord(updated.location), "agent.update should return a location")
+          check(isRecord(updated.data), "agent.update should return agent data")
+          check(updated.data.id === "build", "agent.update should return the patched agent")
+          check(
+            isRecord(updated.data.model) &&
+              updated.data.model.id === "patched-model" &&
+              updated.data.model.providerID === "opencode",
+            `agent.update response should reflect new model: ${JSON.stringify(updated.data.model)}`,
+          )
+          check(
+            updated.data.system === "You are the patched build agent.",
+            `agent.update response should reflect new prompt/system: ${JSON.stringify(updated.data.system)}`,
+          )
+          const list = yield* requestJson("/api/agent", ctx.headers())
+          check(list.status === 200, `follow-up agent.list should be 200, got ${list.status}`)
+          const listBody: any = list.body
+          object(listBody)
+          array(listBody.data)
+          const build: any = listBody.data.find((item: any) => isRecord(item) && item.id === "build")
+          check(!!build, "follow-up agent.list should include the build agent")
+          check(
+            isRecord(build.model) && build.model.id === "patched-model" && build.model.providerID === "opencode",
+            `follow-up agent.list should show new model: ${JSON.stringify(build?.model)}`,
+          )
+          check(
+            build.system === "You are the patched build agent.",
+            `follow-up agent.list should show new prompt/system: ${JSON.stringify(build?.system)}`,
+          )
+        }),
+      "status",
+    ),
   http.protected.get("/api/model", "v2.model.list").json(200, locationData(array)),
   http.protected.get("/api/provider", "v2.provider.list").json(200, locationData(array)),
   http.protected.get("/api/integration", "v2.integration.list").json(200, locationData(array)),

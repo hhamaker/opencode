@@ -44,6 +44,7 @@ describe("ConfigSkillPlugin.Plugin", () => {
         Effect.provideService(
           Config.Service,
           Config.Service.of({
+            updateAgent: () => Effect.void,
             entries: () =>
               Effect.succeed([
                 new Config.Directory({ type: "directory", path: AbsolutePath.make("/repo/.opencode") }),
