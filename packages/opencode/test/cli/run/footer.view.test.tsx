@@ -376,7 +376,9 @@ test("direct command panel renders grouped command palette", async () => {
           variants={variants}
           variantCycle="ctrl+t"
           onClose={() => {}}
+          agents={() => []}
           onModel={() => {}}
+          onAgent={() => {}}
           onEditor={() => {}}
           onSkill={() => {}}
           onSubagent={() => {}}
@@ -517,7 +519,9 @@ test("direct command panel shows subagent entry when available", async () => {
           variants={variants}
           variantCycle="ctrl+t"
           onClose={() => {}}
+          agents={() => []}
           onModel={() => {}}
+          onAgent={() => {}}
           onEditor={() => {}}
           onSkill={() => {}}
           onSubagent={() => {}}
@@ -565,7 +569,9 @@ test("direct command panel keeps completed subagents available", async () => {
           variants={variants}
           variantCycle="ctrl+t"
           onClose={() => {}}
+          agents={() => []}
           onModel={() => {}}
+          onAgent={() => {}}
           onEditor={() => {}}
           onSkill={() => {}}
           onSubagent={() => {}}

@@ -30,7 +30,38 @@ type Endpoint2_0Input = { readonly location?: Endpoint2_0Request["query"]["locat
 const Endpoint2_0 = (raw: RawClient["server.agent"]) => (input?: Endpoint2_0Input) =>
   raw["agent.list"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError))
 
-const adaptGroup2 = (raw: RawClient["server.agent"]) => ({ list: Endpoint2_0(raw) })
+type Endpoint2_1Request = Parameters<RawClient["server.agent"]["agent.update"]>[0]
+type Endpoint2_1Input = {
+  readonly agentID: Endpoint2_1Request["params"]["agentID"]
+  readonly location?: Endpoint2_1Request["query"]["location"]
+  readonly model?: Endpoint2_1Request["payload"]["model"]
+  readonly prompt?: Endpoint2_1Request["payload"]["prompt"]
+  readonly description?: Endpoint2_1Request["payload"]["description"]
+  readonly temperature?: Endpoint2_1Request["payload"]["temperature"]
+  readonly top_p?: Endpoint2_1Request["payload"]["top_p"]
+  readonly mode?: Endpoint2_1Request["payload"]["mode"]
+  readonly hidden?: Endpoint2_1Request["payload"]["hidden"]
+  readonly color?: Endpoint2_1Request["payload"]["color"]
+  readonly steps?: Endpoint2_1Request["payload"]["steps"]
+}
+const Endpoint2_1 = (raw: RawClient["server.agent"]) => (input: Endpoint2_1Input) =>
+  raw["agent.update"]({
+    params: { agentID: input["agentID"] },
+    query: { location: input["location"] },
+    payload: {
+      model: input["model"],
+      prompt: input["prompt"],
+      description: input["description"],
+      temperature: input["temperature"],
+      top_p: input["top_p"],
+      mode: input["mode"],
+      hidden: input["hidden"],
+      color: input["color"],
+      steps: input["steps"],
+    },
+  }).pipe(Effect.mapError(mapClientError))
+
+const adaptGroup2 = (raw: RawClient["server.agent"]) => ({ list: Endpoint2_0(raw), update: Endpoint2_1(raw) })
 
 type Endpoint3_0Request = Parameters<RawClient["server.session"]["session.list"]>[0]
 type Endpoint3_0Input = {

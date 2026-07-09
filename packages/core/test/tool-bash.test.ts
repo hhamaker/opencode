@@ -75,6 +75,7 @@ const appProcess = Layer.succeed(
 const config = Layer.succeed(
   Config.Service,
   Config.Service.of({
+    updateAgent: () => Effect.void,
     entries: () => Effect.succeed([]),
   }),
 )

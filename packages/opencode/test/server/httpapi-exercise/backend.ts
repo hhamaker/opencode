@@ -40,6 +40,14 @@ export function callAuthProbe(scenario: ActiveScenario, credentials: "missing" |
   })
 }
 
+export function requestJson(path: string, headers: Record<string, string>) {
+  return Effect.promise(async () => {
+    const modules = await runtime()
+    const response = await app(modules, {}).request(new Request(new URL(path, "http://localhost"), { headers }))
+    return capture(response, "full")
+  })
+}
+
 type CachedApp = BackendApp & { readonly dispose: () => Promise<void> }
 
 const appCache: Partial<Record<string, CachedApp>> = {}

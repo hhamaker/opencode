@@ -14,6 +14,7 @@ import { registerOpencodeSpinner } from "@opencode-ai/tui/component/register-spi
 import { createColors, createFrames } from "@opencode-ai/tui/ui/spinner"
 import {
   RUN_SUBAGENT_PANEL_ROWS,
+  RunAgentSelectBody,
   RunCommandMenuBody,
   RunModelSelectBody,
   RunQueuedPromptSelectBody,
@@ -142,6 +143,7 @@ export function RunFooterView(props: RunFooterViewProps) {
   const skilling = createMemo(() => active().type === "prompt" && route().type === "skill")
   const modeling = createMemo(() => active().type === "prompt" && route().type === "model")
   const varianting = createMemo(() => active().type === "prompt" && route().type === "variant")
+  const selectingAgent = createMemo(() => active().type === "prompt" && route().type === "agent-menu")
   const panel = createMemo(
     () =>
       active().type === "permission" ||
@@ -151,7 +153,8 @@ export function RunFooterView(props: RunFooterViewProps) {
       commanding() ||
       skilling() ||
       modeling() ||
-      varianting(),
+      varianting() ||
+      selectingAgent(),
   )
   const selected = createMemo(() => {
     const current = route()
@@ -317,6 +320,11 @@ export function RunFooterView(props: RunFooterViewProps) {
     }
 
     setRoute({ type: "subagent-menu" })
+    props.onSubagentSelect?.(undefined)
+  }
+
+  const openAgentMenu = () => {
+    setRoute({ type: "agent-menu" })
     props.onSubagentSelect?.(undefined)
   }
 
@@ -706,12 +714,14 @@ export function RunFooterView(props: RunFooterViewProps) {
                           <RunCommandMenuBody
                             theme={theme}
                             commands={props.commands}
+                            agents={props.agents}
                             subagents={tabs}
                             queued={queuedPrompts}
                             variants={props.variants}
                             variantCycle={variantCycle()}
                             onClose={closePanel}
                             onModel={openModel}
+                            onAgent={openAgentMenu}
                             onEditor={() => {
                               closePanel()
                               void composer.openEditor()
@@ -775,6 +785,14 @@ export function RunFooterView(props: RunFooterViewProps) {
                               props.onVariantSelect(variant)
                               closePanel()
                             }}
+                          />
+                        </Match>
+                        <Match when={selectingAgent()}>
+                          <RunAgentSelectBody
+                            theme={theme}
+                            agents={props.agents}
+                            onClose={closePanel}
+                            onSelect={() => closePanel()}
                           />
                         </Match>
                         <Match when={active().type === "permission"}>

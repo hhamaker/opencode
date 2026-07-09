@@ -5,7 +5,7 @@ import fuzzysort from "fuzzysort"
 import { createEffect, createMemo, createSignal, type Accessor } from "solid-js"
 import { RunFooterMenu, createFooterMenuState, type RunFooterMenuItem } from "./footer.menu"
 import type { RunFooterTheme } from "./theme"
-import type { FooterQueuedPrompt, FooterSubagentTab, RunCommand, RunInput, RunProvider } from "./types"
+import type { FooterQueuedPrompt, FooterSubagentTab, RunAgent, RunCommand, RunInput, RunProvider } from "./types"
 
 type PanelEntry = RunFooterMenuItem & {
   category: string
@@ -14,6 +14,7 @@ type PanelEntry = RunFooterMenuItem & {
 
 type CommandEntry =
   | (PanelEntry & { action: "model" })
+  | (PanelEntry & { action: "agent" })
   | (PanelEntry & { action: "editor" })
   | (PanelEntry & { action: "skill" })
   | (PanelEntry & { action: "queued" })
@@ -29,6 +30,17 @@ type ModelEntry = PanelEntry & {
   providerName: string
   current: boolean
 }
+
+type AgentEntry = PanelEntry & {
+  name: string
+  mode: RunAgent["mode"]
+}
+
+type AgentActionEntry =
+  | (PanelEntry & { action: "model" })
+  | (PanelEntry & { action: "prompt" })
+  | (PanelEntry & { action: "description" })
+  | (PanelEntry & { action: "advanced" })
 
 type VariantEntry = PanelEntry & {
   variant: string | undefined
@@ -334,12 +346,14 @@ function PanelShell(props: {
 export function RunCommandMenuBody(props: {
   theme: Accessor<RunFooterTheme>
   commands: Accessor<RunCommand[] | undefined>
+  agents: Accessor<RunAgent[]>
   subagents: Accessor<FooterSubagentTab[]>
   queued: Accessor<FooterQueuedPrompt[]>
   variants: Accessor<string[]>
   variantCycle: string
   onClose: () => void
   onModel: () => void
+  onAgent: () => void
   onEditor: () => void
   onSkill: () => void
   onSubagent: () => void
@@ -403,6 +417,16 @@ export function RunCommandMenuBody(props: {
           ]
         : []
     const agent: CommandEntry[] = [
+      {
+        action: "agent",
+        category: "Agent",
+        display: "Agent settings",
+        keywords: `agent settings ${props
+          .agents()
+          .filter((item) => item.mode !== "subagent")
+          .map((item) => `${item.name} ${item.description ?? ""}`)
+          .join(" ")}`,
+      },
       {
         action: "model",
         category: "Agent",
@@ -471,6 +495,11 @@ export function RunCommandMenuBody(props: {
   const pick = (item: CommandEntry) => {
     if (item.action === "model") {
       props.onModel()
+      return
+    }
+
+    if (item.action === "agent") {
+      props.onAgent()
       return
     }
 
@@ -838,6 +867,213 @@ export function RunSkillSelectBody(props: {
         paddingRight={PANEL_PAD}
         grouped={false}
         background
+      />
+    </PanelShell>
+  )
+}
+
+export function RunAgentSelectBody(props: {
+  theme: Accessor<RunFooterTheme>
+  agents: Accessor<RunAgent[]>
+  onClose: () => void
+  onSelect: (agent: RunAgent) => void
+}) {
+  let field: InputRenderable | undefined
+  const [query, setQuery] = createSignal("")
+  const entries = createMemo<AgentEntry[]>(() =>
+    props
+      .agents()
+      .filter((item) => item.hidden !== true)
+      .map((item) => ({
+        category: item.mode === "subagent" ? "Subagent" : "Agent",
+        display: item.name,
+        description: item.description,
+        footer: item.mode,
+        keywords: `${item.name} ${item.description ?? ""} ${item.mode}`,
+        name: item.name,
+        mode: item.mode,
+      }))
+      .sort((a, b) => a.display.localeCompare(b.display)),
+  )
+  const items = createMemo<AgentEntry[]>(() => match(query(), entries()))
+  const menu = createFooterMenuState({ count: () => items().length, limit: PANEL_LIST_ROWS })
+  const select = () => {
+    const item = items()[menu.selected()]
+    if (!item) {
+      return
+    }
+
+    const agent = props.agents().find((value) => value.name === item.name)
+    if (!agent) {
+      return
+    }
+
+    props.onSelect(agent)
+  }
+
+  createEffect(() => {
+    query()
+    menu.reset()
+  })
+
+  useKeyboard((event) => {
+    if (event.defaultPrevented) {
+      return
+    }
+
+    handleKey({ event, menu, field: () => field, setQuery, select, close: props.onClose })
+  })
+
+  return (
+    <PanelShell
+      title="Agent settings"
+      query={query()}
+      count={items().length}
+      total={entries().length}
+      placeholder="Search"
+      theme={props.theme}
+      inputRef={(input) => {
+        field = input
+      }}
+      onQuery={setQuery}
+      dark
+      chrome="minimal"
+    >
+      <RunFooterMenu
+        theme={props.theme}
+        items={items}
+        selected={menu.selected}
+        offset={menu.offset}
+        rows={() => PANEL_LIST_ROWS}
+        limit={PANEL_LIST_ROWS}
+        empty="No agents found"
+        border={false}
+        paddingLeft={PANEL_PAD}
+        paddingRight={PANEL_PAD}
+        grouped={!query().trim()}
+        background
+        headerColor={props.theme().muted}
+      />
+    </PanelShell>
+  )
+}
+
+export function RunAgentActionBody(props: {
+  theme: Accessor<RunFooterTheme>
+  agent: Accessor<RunAgent | undefined>
+  onClose: () => void
+  onModel: () => void
+  onPrompt: () => void
+  onDescription: () => void
+  onAdvanced: () => void
+}) {
+  let field: InputRenderable | undefined
+  const [query, setQuery] = createSignal("")
+  const entries = createMemo<AgentActionEntry[]>(() => {
+    const item = props.agent()
+    if (!item) {
+      return []
+    }
+
+    return [
+      {
+        category: "Model",
+        display: "Set model",
+        description: item.model ? `${item.model.providerID}/${item.model.modelID}` : "Use workspace default",
+        keywords: `model provider ${item.model?.providerID ?? ""} ${item.model?.modelID ?? ""}`,
+        action: "model",
+      },
+      {
+        category: "Prompt",
+        display: "Edit system prompt",
+        description: item.prompt ? "Custom prompt configured" : "Use built-in prompt",
+        keywords: "prompt system instruction",
+        action: "prompt",
+      },
+      {
+        category: "Metadata",
+        display: "Edit description",
+        description: item.description ? "Custom description configured" : "No description override",
+        keywords: "description when to use",
+        action: "description",
+      },
+      {
+        category: "Advanced",
+        display: "Advanced JSON",
+        description: "Edit variant, temperature, top_p, steps, mode, hidden, color, and more",
+        keywords: "variant temperature top_p steps mode hidden color permission options",
+        action: "advanced",
+      },
+    ]
+  })
+  const items = createMemo<AgentActionEntry[]>(() => match(query(), entries()))
+  const menu = createFooterMenuState({ count: () => items().length, limit: PANEL_LIST_ROWS })
+  const select = () => {
+    const item = items()[menu.selected()]
+    if (!item) {
+      return
+    }
+
+    if (item.action === "model") {
+      props.onModel()
+      return
+    }
+
+    if (item.action === "prompt") {
+      props.onPrompt()
+      return
+    }
+
+    if (item.action === "description") {
+      props.onDescription()
+      return
+    }
+
+    props.onAdvanced()
+  }
+
+  createEffect(() => {
+    query()
+    menu.reset()
+  })
+
+  useKeyboard((event) => {
+    if (event.defaultPrevented) {
+      return
+    }
+
+    handleKey({ event, menu, field: () => field, setQuery, select, close: props.onClose })
+  })
+
+  return (
+    <PanelShell
+      title={props.agent() ? `${props.agent()!.name} settings` : "Agent settings"}
+      query={query()}
+      count={items().length}
+      total={entries().length}
+      placeholder="Search"
+      theme={props.theme}
+      inputRef={(input) => {
+        field = input
+      }}
+      onQuery={setQuery}
+      dark
+      chrome="minimal"
+    >
+      <RunFooterMenu
+        theme={props.theme}
+        items={items}
+        selected={menu.selected}
+        offset={menu.offset}
+        rows={() => PANEL_LIST_ROWS}
+        limit={PANEL_LIST_ROWS}
+        empty="No settings found"
+        border={false}
+        paddingLeft={PANEL_PAD}
+        paddingRight={PANEL_PAD}
+        grouped={!query().trim()}
+        background
+        headerColor={props.theme().muted}
       />
     </PanelShell>
   )

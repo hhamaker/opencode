@@ -126,6 +126,10 @@ export interface Interface {
   readonly getGlobal: () => Effect.Effect<Info>
   readonly getConsoleState: () => Effect.Effect<ConsoleState>
   readonly update: (config: Info) => Effect.Effect<void>
+  readonly updateAgent: (
+    name: string,
+    fields: Partial<NonNullable<Info["agent"]>[string]>,
+  ) => Effect.Effect<void>
   readonly updateGlobal: (config: Info) => Effect.Effect<{ info: Info; changed: boolean }>
   readonly invalidate: () => Effect.Effect<void>
   readonly directories: () => Effect.Effect<string[]>
@@ -634,6 +638,41 @@ const layer = Layer.effect(
       yield* invalidateGlobal
     })
 
+    const updateAgent = Effect.fn("Config.updateAgent")(function* (
+      name: string,
+      fields: Partial<NonNullable<Info["agent"]>[string]>,
+    ) {
+      const dir = yield* InstanceState.directory
+      const candidates = ["opencode.jsonc", "opencode.json", "config.json"].map((file) => path.join(dir, file))
+      const file = candidates.find((candidate) => existsSync(candidate)) ?? path.join(dir, "opencode.json")
+
+      if (file.endsWith(".jsonc")) {
+        const before = (yield* readConfigFile(file)) ?? "{}"
+        const updated = Object.entries(fields).reduce(
+          (result, [key, value]) => patchJsonc(result, value, ["agent", name, key]),
+          before,
+        )
+        yield* fs.writeFileString(file, updated).pipe(Effect.orDie)
+      } else {
+        const existing = yield* loadFile(file)
+        const agent = { ...(existing.agent ?? {}) }
+        const entry = { ...(agent[name] ?? {}) } as NonNullable<Info["agent"]>[string]
+        for (const [key, value] of Object.entries(fields)) {
+          if (value === undefined || value === null) {
+            delete (entry as Record<string, unknown>)[key]
+            continue
+          }
+          ;(entry as Record<string, unknown>)[key] = value
+        }
+        agent[name] = entry
+        const merged = { ...writable(existing), agent }
+        yield* fs.writeFileString(file, JSON.stringify(merged, null, 2)).pipe(Effect.orDie)
+      }
+
+      yield* InstanceState.invalidate(state)
+      yield* invalidate()
+    })
+
     const updateGlobal = Effect.fn("Config.updateGlobal")(function* (config: Info) {
       const file = globalConfigFile()
       const before = (yield* readConfigFile(file)) ?? "{}"
@@ -664,6 +703,7 @@ const layer = Layer.effect(
       getGlobal,
       getConsoleState,
       update,
+      updateAgent,
       updateGlobal,
       invalidate,
       directories,

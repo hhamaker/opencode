@@ -148,6 +148,139 @@ export type AgentsListOutput = {
   }>
 }
 
+export type AgentsUpdateInput = {
+  readonly agentID: { readonly agentID: string }["agentID"]
+  readonly location?: {
+    readonly location?: { readonly directory?: string | undefined; readonly workspace?: string | undefined } | undefined
+  }["location"]
+  readonly model?: {
+    readonly model?: string
+    readonly prompt?: string
+    readonly description?: string
+    readonly temperature?: number
+    readonly top_p?: number
+    readonly mode?: "subagent" | "primary" | "all"
+    readonly hidden?: boolean
+    readonly color?: string | "primary" | "secondary" | "accent" | "success" | "warning" | "error" | "info"
+    readonly steps?: number
+  }["model"]
+  readonly prompt?: {
+    readonly model?: string
+    readonly prompt?: string
+    readonly description?: string
+    readonly temperature?: number
+    readonly top_p?: number
+    readonly mode?: "subagent" | "primary" | "all"
+    readonly hidden?: boolean
+    readonly color?: string | "primary" | "secondary" | "accent" | "success" | "warning" | "error" | "info"
+    readonly steps?: number
+  }["prompt"]
+  readonly description?: {
+    readonly model?: string
+    readonly prompt?: string
+    readonly description?: string
+    readonly temperature?: number
+    readonly top_p?: number
+    readonly mode?: "subagent" | "primary" | "all"
+    readonly hidden?: boolean
+    readonly color?: string | "primary" | "secondary" | "accent" | "success" | "warning" | "error" | "info"
+    readonly steps?: number
+  }["description"]
+  readonly temperature?: {
+    readonly model?: string
+    readonly prompt?: string
+    readonly description?: string
+    readonly temperature?: number
+    readonly top_p?: number
+    readonly mode?: "subagent" | "primary" | "all"
+    readonly hidden?: boolean
+    readonly color?: string | "primary" | "secondary" | "accent" | "success" | "warning" | "error" | "info"
+    readonly steps?: number
+  }["temperature"]
+  readonly top_p?: {
+    readonly model?: string
+    readonly prompt?: string
+    readonly description?: string
+    readonly temperature?: number
+    readonly top_p?: number
+    readonly mode?: "subagent" | "primary" | "all"
+    readonly hidden?: boolean
+    readonly color?: string | "primary" | "secondary" | "accent" | "success" | "warning" | "error" | "info"
+    readonly steps?: number
+  }["top_p"]
+  readonly mode?: {
+    readonly model?: string
+    readonly prompt?: string
+    readonly description?: string
+    readonly temperature?: number
+    readonly top_p?: number
+    readonly mode?: "subagent" | "primary" | "all"
+    readonly hidden?: boolean
+    readonly color?: string | "primary" | "secondary" | "accent" | "success" | "warning" | "error" | "info"
+    readonly steps?: number
+  }["mode"]
+  readonly hidden?: {
+    readonly model?: string
+    readonly prompt?: string
+    readonly description?: string
+    readonly temperature?: number
+    readonly top_p?: number
+    readonly mode?: "subagent" | "primary" | "all"
+    readonly hidden?: boolean
+    readonly color?: string | "primary" | "secondary" | "accent" | "success" | "warning" | "error" | "info"
+    readonly steps?: number
+  }["hidden"]
+  readonly color?: {
+    readonly model?: string
+    readonly prompt?: string
+    readonly description?: string
+    readonly temperature?: number
+    readonly top_p?: number
+    readonly mode?: "subagent" | "primary" | "all"
+    readonly hidden?: boolean
+    readonly color?: string | "primary" | "secondary" | "accent" | "success" | "warning" | "error" | "info"
+    readonly steps?: number
+  }["color"]
+  readonly steps?: {
+    readonly model?: string
+    readonly prompt?: string
+    readonly description?: string
+    readonly temperature?: number
+    readonly top_p?: number
+    readonly mode?: "subagent" | "primary" | "all"
+    readonly hidden?: boolean
+    readonly color?: string | "primary" | "secondary" | "accent" | "success" | "warning" | "error" | "info"
+    readonly steps?: number
+  }["steps"]
+}
+
+export type AgentsUpdateOutput = {
+  readonly location: {
+    readonly directory: string
+    readonly workspaceID?: string
+    readonly project: { readonly id: string; readonly directory: string }
+  }
+  readonly data: {
+    readonly id: string
+    readonly model?: { readonly id: string; readonly providerID: string; readonly variant?: string }
+    readonly request: {
+      readonly headers: { readonly [x: string]: string }
+      readonly body: { readonly [x: string]: JsonValue }
+    }
+    readonly system?: string
+    readonly description?: string
+    readonly mode: "subagent" | "primary" | "all"
+    readonly hidden: boolean
+    readonly color?: string | "primary" | "secondary" | "accent" | "success" | "warning" | "error" | "info"
+    readonly steps?: number
+    readonly permissions: ReadonlyArray<{
+      readonly action: string
+      readonly resource: string
+      readonly effect: "allow" | "deny" | "ask"
+    }>
+  }
+}
+
 export type SessionsListInput = {
   readonly workspace?: {
     readonly workspace?: string | undefined

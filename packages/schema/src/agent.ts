@@ -36,3 +36,16 @@ export const Info = Schema.Struct({
         schema.make({ id, request: { headers: {}, body: {} }, mode: "all", hidden: false, permissions: [] }),
     })),
   )
+
+export interface UpdateInput extends Schema.Schema.Type<typeof UpdateInput> {}
+export const UpdateInput = Schema.Struct({
+  model: Schema.String.pipe(optional),
+  prompt: Schema.String.pipe(optional),
+  description: Schema.String.pipe(optional),
+  temperature: Schema.Finite.pipe(optional),
+  top_p: Schema.Finite.pipe(optional),
+  mode: Schema.Literals(["subagent", "primary", "all"]).pipe(optional),
+  hidden: Schema.Boolean.pipe(optional),
+  color: Color.pipe(optional),
+  steps: PositiveInt.pipe(optional),
+}).annotate({ identifier: "AgentV2.UpdateInput" })
