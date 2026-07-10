@@ -14,6 +14,7 @@ import { useLocal } from "../../context/local"
 import { useRoute } from "../../context/route"
 import { SplitBorder } from "../../ui/border"
 import { Locale } from "../../util/locale"
+import { crewDemo, demoCrew } from "./crew-demo"
 import { CrewStagePainter, STAGE_HEIGHT, toRgb, type CrewMember, type CrewStageTheme } from "./crew-stage-render"
 
 type CrewStageOptions = RenderableOptions<FrameBufferRenderable> & {
@@ -77,33 +78,51 @@ declare module "@opentui/solid" {
 
 extend({ crew_stage: CrewStageRenderable })
 
-export function CrewPanel(props: { sessionID: string }) {
+export function CrewPanel(props: { sessionID: string; demo?: boolean }) {
   const sync = useSync()
   const local = useLocal()
   const route = useRoute()
   const { theme } = useTheme()
 
-  const lastUserTime = createMemo(() => {
+  // Prop overrides shared signal so callers can force demo without mutating global state.
+  const demo = createMemo(() => props.demo ?? crewDemo())
+
+  const lastUser = createMemo(() => {
+    if (demo()) return undefined
     const messages = sync.data.message[props.sessionID] ?? []
-    return messages.findLast((message) => message.role === "user")?.time.created ?? 0
+    return messages.findLast((message) => message.role === "user")
   })
 
-  const crew = createMemo(() =>
-    sync.data.session
+  const lastUserTime = createMemo(() => lastUser()?.time.created ?? 0)
+
+  const orchestratorRun = createMemo(() => {
+    if (demo()) return false
+    const message = lastUser()
+    return message?.role === "user" && message.agent === "orchestrator"
+  })
+
+  const crew = createMemo(() => {
+    if (demo()) return []
+    return sync.data.session
       .filter((session) => session.parentID === props.sessionID && session.time.created >= lastUserTime())
-      .toSorted((a, b) => a.time.created - b.time.created),
-  )
+      .toSorted((a, b) => a.time.created - b.time.created)
+  })
 
   createEffect(() => {
+    if (demo()) return
     for (const member of crew()) {
       if (!sync.data.message[member.id]?.length) void sync.session.sync(member.id)
     }
   })
 
-  const parentWorking = createMemo(() => sync.session.status(props.sessionID) === "working")
+  const parentWorking = createMemo(() => {
+    if (demo()) return false
+    return sync.session.status(props.sessionID) === "working"
+  })
 
-  const members = createMemo<CrewMember[]>(() =>
-    crew().map((member) => {
+  const members = createMemo<CrewMember[]>(() => {
+    if (demo()) return demoCrew()
+    return crew().map((member) => {
       const status = sync.data.session_status[member.id]
       const working = status ? status.type !== "idle" : sync.session.status(member.id) === "working"
       const currentTool = (sync.data.message[member.id] ?? [])
@@ -123,11 +142,11 @@ export function CrewPanel(props: { sessionID: string }) {
         color: toRgb(local.agent.color(agent)),
         state: status?.type === "retry" ? ("retry" as const) : working ? ("working" as const) : ("done" as const),
       }
-    }),
-  )
+    })
+  })
 
   const waiting = createMemo<CrewMember[]>(() => {
-    if (!parentWorking()) return []
+    if (demo() || !parentWorking()) return []
     return (sync.data.todo[props.sessionID] ?? [])
       .filter((todo) => todo.status === "pending")
       .slice(0, 3)
@@ -140,10 +159,18 @@ export function CrewPanel(props: { sessionID: string }) {
       }))
   })
 
-  const all = createMemo(() => [...members(), ...waiting()])
+  const all = createMemo(() => (demo() ? members() : [...members(), ...waiting()]))
 
   const workingCount = createMemo(() => members().filter((member) => member.state !== "done").length)
-  const visible = createMemo(() => members().length > 0 && (parentWorking() || workingCount() > 0))
+  // Demo forces the stage open with mock members (no orchestrator/subagent sessions).
+  // Show for /goal (orchestrator) while parent is working even before subagents exist (hub + waiting).
+  // Otherwise require crew members, and hide once parent is idle and all members are done.
+  const visible = createMemo(
+    () =>
+      demo() ||
+      (orchestratorRun() && parentWorking()) ||
+      (members().length > 0 && (parentWorking() || workingCount() > 0)),
+  )
 
   const stageTheme = createMemo<CrewStageTheme>(() => ({
     panel: toRgb(theme.backgroundPanel),
@@ -173,7 +200,7 @@ export function CrewPanel(props: { sessionID: string }) {
           crew={all()}
           stageTheme={stageTheme()}
           onSelect={(member) => {
-            if (member.id.startsWith("todo-")) return
+            if (member.id.startsWith("todo-") || member.id.startsWith("demo-")) return
             route.navigate({ type: "session", sessionID: member.id })
           }}
         />

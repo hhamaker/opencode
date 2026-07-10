@@ -89,7 +89,19 @@ const BEAR = [
   "#BB#BBBB#BB#",
   ".##########.",
 ]
-const SPECIES = [CAT, DOG, BUNNY, BEAR]
+const SPECIES = [CAT, DOG, BUNNY, BEAR] as const
+const SPECIES_CAT = 0
+const SPECIES_DOG = 1
+const SPECIES_BUNNY = 2
+const SPECIES_BEAR = 3
+
+// small overlays drawn after the base sprite + eyes
+type Accent = "none" | "glasses" | "goggles" | "hat" | "scarf" | "bow"
+
+type CritterLook = {
+  species: number
+  accent: Accent
+}
 
 const PINK: Rgb = [255, 158, 180]
 const WHITE: Rgb = [250, 250, 250]
@@ -100,6 +112,54 @@ function hash(name: string) {
   let h = 0
   for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) | 0
   return Math.abs(h)
+}
+
+// known agent types → distinct species + accent; same type always same look
+const LOOK_BY_TYPE: Record<string, CritterLook> = {
+  explore: { species: SPECIES_BUNNY, accent: "none" },
+  general: { species: SPECIES_DOG, accent: "none" },
+  tester: { species: SPECIES_CAT, accent: "goggles" },
+  test: { species: SPECIES_CAT, accent: "goggles" },
+  reviewer: { species: SPECIES_BEAR, accent: "glasses" },
+  review: { species: SPECIES_BEAR, accent: "glasses" },
+  orchestrator: { species: SPECIES_BEAR, accent: "hat" },
+  worker: { species: SPECIES_DOG, accent: "scarf" },
+  decomposer: { species: SPECIES_BEAR, accent: "hat" },
+  planner: { species: SPECIES_DOG, accent: "hat" },
+  plan: { species: SPECIES_DOG, accent: "hat" },
+  verifier: { species: SPECIES_CAT, accent: "glasses" },
+  researcher: { species: SPECIES_BUNNY, accent: "glasses" },
+  research: { species: SPECIES_BUNNY, accent: "glasses" },
+  "ui-design": { species: SPECIES_CAT, accent: "bow" },
+  ui: { species: SPECIES_CAT, accent: "bow" },
+  hub: { species: SPECIES_BEAR, accent: "none" },
+}
+
+const ACCENT_FALLBACK: Accent[] = ["none", "glasses", "hat", "scarf", "bow"]
+
+function lookFor(name: string): CritterLook {
+  const key = name.trim().toLowerCase()
+  const exact = LOOK_BY_TYPE[key]
+  if (exact) return exact
+
+  if (key.includes("test")) return LOOK_BY_TYPE.tester
+  if (key.includes("review")) return LOOK_BY_TYPE.reviewer
+  if (key.includes("explor")) return LOOK_BY_TYPE.explore
+  if (key.includes("research")) return LOOK_BY_TYPE.researcher
+  if (key.includes("verif")) return LOOK_BY_TYPE.verifier
+  if (key.includes("decompos")) return LOOK_BY_TYPE.decomposer
+  if (key.includes("plan")) return LOOK_BY_TYPE.planner
+  if (key.includes("orchestr")) return LOOK_BY_TYPE.orchestrator
+  if (key.includes("design") || key.includes("ui")) return LOOK_BY_TYPE["ui-design"]
+  if (key.includes("work")) return LOOK_BY_TYPE.worker
+  if (key.includes("general")) return LOOK_BY_TYPE.general
+
+  // custom agents: stable species + accent from name hash
+  const h = hash(key)
+  return {
+    species: h % SPECIES.length,
+    accent: ACCENT_FALLBACK[(h >>> 8) % ACCENT_FALLBACK.length],
+  }
 }
 
 function mix(a: Rgb, b: Rgb, t: number): Rgb {
@@ -182,10 +242,18 @@ export class CrewStagePainter {
       this.set(x - 1, y, member.color)
     })
 
-    this.sprite(HUB_X, 0, hash("hub"), this.theme.accent, "working", this.elapsed, true)
+    this.sprite(HUB_X, 0, lookFor("hub"), this.theme.accent, "working", this.elapsed, true)
     visibleCrew.forEach((member, index) => {
       const color = member.state === "retry" ? mix(member.color, this.theme.error, 0.6) : member.color
-      this.sprite(this.slots[index].x, 0, hash(member.name), color, member.state, this.elapsed + hash(member.name) % 997, false)
+      this.sprite(
+        this.slots[index].x,
+        0,
+        lookFor(member.name),
+        color,
+        member.state,
+        this.elapsed + (hash(member.name) % 997),
+        false,
+      )
     })
 
     this.flush(fb)
@@ -232,8 +300,16 @@ export class CrewStagePainter {
     }
   }
 
-  private sprite(x: number, yTop: number, seed: number, body: Rgb, state: CrewMemberState, clock: number, crown: boolean) {
-    const map = SPECIES[seed % SPECIES.length]
+  private sprite(
+    x: number,
+    yTop: number,
+    look: CritterLook,
+    body: Rgb,
+    state: CrewMemberState,
+    clock: number,
+    crown: boolean,
+  ) {
+    const map = SPECIES[look.species % SPECIES.length]
     const working = state === "working" || state === "retry"
     const bob = working && Math.floor(clock / 700) % 2 === 1 ? 1 : 0
     const y = yTop + (STAGE_PX_ROWS - SPRITE_H - 1) + bob - 1
@@ -242,16 +318,16 @@ export class CrewStagePainter {
     const light = mix(body, WHITE, 0.55)
     const dark = mix(body, INK, 0.3)
     const faded = state === "waiting" ? 0.45 : 0
+    const tone = (color: Rgb) => (faded ? mix(color, this.theme.panel, faded) : color)
 
     for (let row = 0; row < SPRITE_H; row++) {
       const line = map[row]
       for (let col = 0; col < SPRITE_W; col++) {
         const code = line[col]
         if (code === ".") continue
-        let color: Rgb =
+        const color: Rgb =
           code === "#" ? outline : code === "L" ? light : code === "D" ? dark : code === "P" ? PINK : body
-        if (faded) color = mix(color, this.theme.panel, faded)
-        this.set(x + col, y + row, color)
+        this.set(x + col, y + row, tone(color))
       }
     }
 
@@ -260,35 +336,38 @@ export class CrewStagePainter {
     const blink = working && Math.floor(clock / 3100) % 8 === 7
     if (state === "done") {
       for (const ex of [3, 8]) {
-        this.set(x + ex - 1, eyeY + 1, INK)
-        this.set(x + ex, eyeY, INK)
-        this.set(x + ex + 1, eyeY + 1, INK)
+        this.set(x + ex - 1, eyeY + 1, tone(INK))
+        this.set(x + ex, eyeY, tone(INK))
+        this.set(x + ex + 1, eyeY + 1, tone(INK))
       }
-      this.set(x + 5, eyeY + 3, PINK)
-      this.set(x + 6, eyeY + 3, PINK)
+      this.set(x + 5, eyeY + 3, tone(PINK))
+      this.set(x + 6, eyeY + 3, tone(PINK))
     } else if (state === "waiting" || blink) {
       const closed = state === "waiting" ? mix(INK, this.theme.panel, 0.3) : INK
       for (const ex of [3, 7]) {
-        this.set(x + ex, eyeY + 1, closed)
-        this.set(x + ex + 1, eyeY + 1, closed)
+        this.set(x + ex, eyeY + 1, tone(closed))
+        this.set(x + ex + 1, eyeY + 1, tone(closed))
       }
     } else {
       for (const ex of [3, 7]) {
-        this.set(x + ex, eyeY, INK)
-        this.set(x + ex + 1, eyeY, INK)
-        this.set(x + ex, eyeY + 1, INK)
-        this.set(x + ex + 1, eyeY + 1, INK)
-        this.set(x + ex, eyeY, WHITE)
+        this.set(x + ex, eyeY, tone(INK))
+        this.set(x + ex + 1, eyeY, tone(INK))
+        this.set(x + ex, eyeY + 1, tone(INK))
+        this.set(x + ex + 1, eyeY + 1, tone(INK))
+        this.set(x + ex, eyeY, tone(WHITE))
       }
     }
 
     if (state === "retry") {
       // worried brows
-      this.set(x + 2, eyeY - 2, INK)
-      this.set(x + 3, eyeY - 1, INK)
-      this.set(x + 9, eyeY - 2, INK)
-      this.set(x + 8, eyeY - 1, INK)
+      this.set(x + 2, eyeY - 2, tone(INK))
+      this.set(x + 3, eyeY - 1, tone(INK))
+      this.set(x + 9, eyeY - 2, tone(INK))
+      this.set(x + 8, eyeY - 1, tone(INK))
     }
+
+    // type-specific accents (after eyes so frames sit on top)
+    this.drawAccent(x, y, eyeY, look.accent, body, tone)
 
     if (state === "waiting") {
       // drifting zZ pixels
@@ -303,6 +382,66 @@ export class CrewStagePainter {
       this.set(x + 4, y - 2, GOLD)
       this.set(x + 6, y - 2, GOLD)
       this.set(x + 8, y - 2, GOLD)
+    }
+  }
+
+  private drawAccent(
+    x: number,
+    y: number,
+    eyeY: number,
+    accent: Accent,
+    body: Rgb,
+    tone: (color: Rgb) => Rgb,
+  ) {
+    if (accent === "none") return
+
+    if (accent === "glasses" || accent === "goggles") {
+      const frame = tone(INK)
+      const bridge = tone(mix(INK, WHITE, 0.15))
+      // frames around each eye
+      for (const ex of [3, 7]) {
+        this.set(x + ex - 1, eyeY, frame)
+        this.set(x + ex + 2, eyeY, frame)
+        this.set(x + ex - 1, eyeY + 1, frame)
+        this.set(x + ex + 2, eyeY + 1, frame)
+        if (accent === "goggles") {
+          this.set(x + ex - 1, eyeY - 1, frame)
+          this.set(x + ex, eyeY - 1, frame)
+          this.set(x + ex + 1, eyeY - 1, frame)
+          this.set(x + ex + 2, eyeY - 1, frame)
+        }
+      }
+      this.set(x + 5, eyeY, bridge)
+      this.set(x + 6, eyeY, bridge)
+      return
+    }
+
+    if (accent === "hat") {
+      const brim = tone(mix(body, INK, 0.55))
+      const top = tone(mix(body, INK, 0.35))
+      for (let i = 2; i <= 9; i++) this.set(x + i, y - 1, brim)
+      for (let i = 4; i <= 7; i++) this.set(x + i, y - 2, top)
+      return
+    }
+
+    if (accent === "scarf") {
+      const cloth = tone(mix(body, PINK, 0.45))
+      const knot = tone(mix(PINK, INK, 0.2))
+      for (let i = 3; i <= 8; i++) this.set(x + i, y + 8, cloth)
+      this.set(x + 4, y + 9, cloth)
+      this.set(x + 5, y + 9, knot)
+      this.set(x + 6, y + 10, cloth)
+      return
+    }
+
+    if (accent === "bow") {
+      const ribbon = tone(mix(PINK, body, 0.25))
+      this.set(x + 5, y + 1, ribbon)
+      this.set(x + 6, y + 1, ribbon)
+      this.set(x + 4, y + 2, ribbon)
+      this.set(x + 7, y + 2, ribbon)
+      this.set(x + 5, y + 2, tone(mix(PINK, WHITE, 0.3)))
+      this.set(x + 6, y + 2, tone(mix(PINK, WHITE, 0.3)))
     }
   }
 
