@@ -51,7 +51,14 @@ import { createFadeIn } from "../../util/signal"
 import { DialogSkill } from "../dialog-skill"
 import { DialogWorkspaceUnavailable } from "../dialog-workspace-unavailable"
 import { useArgs } from "../../context/args"
-import { OPENCODE_BASE_MODE, useBindings, useCommandShortcut, useLeaderActive, useOpencodeKeymap } from "../../keymap"
+import {
+  OPENCODE_BASE_MODE,
+  useBindings,
+  useCommandShortcut,
+  useCommandSlashes,
+  useLeaderActive,
+  useOpencodeKeymap,
+} from "../../keymap"
 import { useTuiConfig } from "../../config"
 import { usePromptWorkspace } from "./workspace"
 import { usePromptMove } from "./move"
@@ -162,6 +169,7 @@ export function Prompt(props: PromptProps) {
   const history = usePromptHistory()
   const stash = usePromptStash()
   const keymap = useOpencodeKeymap()
+  const slashes = useCommandSlashes()
   const agentShortcut = useCommandShortcut("agent.cycle")
   const paletteShortcut = useCommandShortcut("command.palette.show")
   const renderer = useRenderer()
@@ -961,6 +969,23 @@ export function Prompt(props: PromptProps) {
     if (trimmed === "exit" || trimmed === "quit" || trimmed === ":q") {
       void exit()
       return true
+    }
+
+    // TUI-local slash commands (e.g. /timestamps, /crew-demo) take no arguments and
+    // never reach the server. Server commands with the same name win.
+    if (store.mode === "normal" && trimmed.startsWith("/") && !trimmed.includes("\n") && !trimmed.includes(" ")) {
+      const isServerCommand = sync.data.command.some((x) => x.name === trimmed.slice(1))
+      const local = isServerCommand
+        ? undefined
+        : slashes().find((entry) => entry.display === trimmed || entry.aliases?.includes(trimmed))
+      if (local) {
+        input.extmarks.clear()
+        setStore("prompt", { input: "", parts: [] })
+        setStore("extmarkToPartIndex", new Map())
+        input.clear()
+        local.onSelect()
+        return true
+      }
     }
     const selectedModel = local.model.current()
     if (!selectedModel) {

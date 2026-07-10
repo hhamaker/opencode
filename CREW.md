@@ -40,14 +40,19 @@ always wins).
 `packages/tui/src/routes/session/crew-panel.tsx` +
 `crew-stage-render.ts`, mounted in the session route above the prompt.
 A pixel-art stage rendered on a real framebuffer (half-block cells → square
-pixels via `OptimizedBuffer.setCell`), appearing automatically whenever the
-current session has subagent children from the current run.
+pixels via `OptimizedBuffer.setCell`), appearing automatically for `/goal`
+(orchestrator) runs — hub and waiting todos show while the parent is working,
+even before subagents exist — and whenever the current session has subagent
+children from the current run.
 
 - one chibi critter sprite (12×11 px) per subagent — species (cat, dog, bunny,
-  bear) picked by stable hash of the agent name, body tinted with the agent's
+  bear) and small accents (glasses, goggles, hat, scarf, bow) mapped from the
+  agent type name so explore/general/tester/etc. look distinct; unknown custom
+  agents fall back to a stable hash of the name. Body tinted with the agent's
   configured color
-- a crowned hub critter (the orchestrator) connected to every crew member by a
-  sagging rope, with a pulse dot traveling the rope into each working critter
+- a crowned hub critter (bear base, the orchestrator) connected to every crew
+  member by a sagging rope, with a pulse dot traveling the rope into each
+  working critter
 - animation: working critters bob and blink; retry critters get worried brows
   and a red tint; done critters get happy arc eyes and a smile; waiting rows
   (pending orchestrator todos) render as faded sleeping critters with drifting
@@ -95,3 +100,5 @@ bun run dev            # CLI/TUI from source
 cd packages/opencode && bun run typecheck
 cd packages/tui && bun run typecheck
 ```
+
+`/crew-demo` (alias `/critters`) toggles the crew stage with TUI-only mock data — no orchestrator or `/goal` needed.

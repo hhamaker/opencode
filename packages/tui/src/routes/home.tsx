@@ -1,5 +1,7 @@
 import { Prompt, type PromptRef } from "../component/prompt"
-import { createEffect, createMemo, createSignal, onMount } from "solid-js"
+import { Show, createEffect, createMemo, createSignal, onMount } from "solid-js"
+import { CrewPanel } from "./session/crew-panel"
+import { crewDemo } from "./session/crew-demo"
 import { Logo } from "../component/logo"
 import { useSync } from "../context/sync"
 import { Toast } from "../ui/toast"
@@ -83,6 +85,11 @@ export function Home() {
             <Prompt ref={bind} right={<pluginRuntime.Slot name="home_prompt_right" />} placeholders={placeholder} />
           </pluginRuntime.Slot>
         </box>
+        <Show when={crewDemo()}>
+          <box width="100%" maxWidth={promptMaxWidth()} flexShrink={0}>
+            <CrewPanel sessionID="" />
+          </box>
+        </Show>
         <pluginRuntime.Slot name="home_bottom" />
         <box flexGrow={1} minHeight={0} />
         <Toast />

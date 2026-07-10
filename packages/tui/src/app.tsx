@@ -54,6 +54,7 @@ import { DialogConsoleOrg } from "./component/dialog-console-org"
 import { ThemeProvider, useTheme } from "./context/theme"
 import { Home } from "./routes/home"
 import { Session } from "./routes/session"
+import { crewDemo, setCrewDemo } from "./routes/session/crew-demo"
 import { PromptHistoryProvider } from "./component/prompt/history"
 import { FrecencyProvider } from "./component/prompt/frecency"
 import { PromptStashProvider } from "./component/prompt/stash"
@@ -590,6 +591,17 @@ function App(props: { onSnapshot?: () => Promise<string[]>; pluginHost: TuiPlugi
           route.navigate({
             type: "home",
           })
+          dialog.clear()
+        },
+      },
+      {
+        name: "session.toggle.crew_demo",
+        title: crewDemo() ? "Hide crew demo" : "Show crew demo",
+        category: "Session",
+        slashName: "crew-demo",
+        slashAliases: ["critters"],
+        run: () => {
+          setCrewDemo((prev) => !prev)
           dialog.clear()
         },
       },
